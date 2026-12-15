@@ -46,9 +46,11 @@ Not every result was positive, and I reported the negative ones too. On LMD-2023
 
 ## Tech stack
 
-**ML / AI:** PyTorch, Hugging Face Transformers, PEFT/LoRA, bitsandbytes (NF4), Ollama, Model Context Protocol (MCP), RAG with ChromaDB and sentence-transformers
-**Backend:** Python, Flask, SQLAlchemy, PostgreSQL, Elasticsearch
-**Ops:** Docker Compose with GPU passthrough, tested on a single RTX 5090 (both models share 32 GB of VRAM)
+| Area | Technologies |
+|---|---|
+| **ML / AI** | PyTorch, Hugging Face Transformers, PEFT/LoRA, bitsandbytes (NF4), Ollama, Model Context Protocol (MCP), RAG with ChromaDB and sentence-transformers |
+| **Backend** | Python, Flask, SQLAlchemy, PostgreSQL, Elasticsearch |
+| **Ops** | Docker Compose with GPU passthrough, tested on a single RTX 5090 (both models share 32 GB of VRAM) |
 
 ## Run it
 
