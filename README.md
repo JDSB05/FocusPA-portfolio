@@ -8,11 +8,7 @@ Built for my Master's in Computer Engineering (Polytechnic University of Viseu, 
 
 ## How it works
 
-```
-Sysmon logs ─► Elasticsearch ─► Stage 1: LogLLM detector ─► Stage 2: RCA investigator ─► Forensic report
-                                 (is this window odd?)       (is it really an attack?)     (root cause, MITRE TTPs,
-                                                                                            severity, mitigation)
-```
+![Architecture](docs/img/architecture.svg)
 
 | Stage 1: the detector | Stage 2: one investigation, with the evidence guard |
 |---|---|
