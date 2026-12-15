@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local configuration (copy app/.env.example to app/.env)
+.env
+app/.env
+app/policy.json
+
+# Data, models and runtime output (large / not redistributable)
+LMD/
+Meta-Llama-3-8B/
+Meta-Llama-3-8b/
+bert-base-uncased/
+chroma_db/
+uploads/
+logs/
+metrics/
+app/windows_dataset/*.csv
+saida_*/
+
+# Editors / tooling
+.vscode/
+.idea/
+.claude/
+*.log

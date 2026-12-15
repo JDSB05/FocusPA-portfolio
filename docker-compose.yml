@@ -1,0 +1,163 @@
+# Todos os portos são publicados só em 127.0.0.1: os serviços comunicam entre si pela rede privada
+# do Docker e não ficam acessíveis a partir de outras máquinas.
+services:
+  # Protótipo: interface web, servidor MCP e serviço de monitorização (detetor LogLLM na GPU).
+  focuspa:
+    build:
+      context: .
+      dockerfile: Dockerfile.app
+    container_name: focuspa
+    # Os endereços têm de estar no ambiente do contentor, e não só no .env: vários módulos
+    # (config.py, soc_investigator.py) leem-nos quando são importados, antes de o .env ser
+    # carregado, e ficavam com os valores por omissão (localhost).
+    environment:
+      - DATABASE_URL=postgresql://focuspa:${POSTGRES_PASSWORD:-change-me}@postgres:5432/focus_db
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - CHROMA_HOST=chromadb
+      - CHROMA_PORT=8000
+      - LLM_URL=http://ollama:11434
+      - MCP_URL=http://127.0.0.1:9400/mcp
+      - OLLAMA_HOST=http://ollama:11434
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - ./Meta-Llama-3-8B:/app/Meta-Llama-3-8B:ro
+      - ./bert-base-uncased:/app/bert-base-uncased:ro
+      - ./app/windows_dataset:/app/app/windows_dataset
+      - ./logs:/app/logs
+      - ./metrics:/app/metrics
+      - ./uploads:/app/uploads
+    depends_on:
+      - elasticsearch
+      - chromadb
+      - postgres
+      - ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  chromadb:
+    image: chromadb/chroma:latest
+    container_name: chromadb
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+    environment:
+      - IS_PERSISTENT=TRUE
+    restart: always
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.1.0
+    container_name: elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+    ports:
+      - "127.0.0.1:9200:9200"
+      - "127.0.0.1:9300:9300"
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    restart: always
+
+  # Consola de inspeção do índice, só para depuração: docker compose --profile depuracao up
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.1.0
+    container_name: kibana
+    profiles: ["depuracao"]
+    ports:
+      - "127.0.0.1:5601:5601"
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    depends_on:
+      - elasticsearch
+    restart: always
+
+  postgres:
+    image: postgres:15
+    container_name: postgres
+    environment:
+      POSTGRES_USER: focuspa
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: focus_db
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: always
+
+  # Motor de inferência do investigador (gemma4:26b) na GPU. Usa os modelos já descarregados na
+  # máquina (%USERPROFILE%\.ollama). Não correr ao mesmo tempo que um Ollama instalado na máquina:
+  # os dois disputariam a VRAM.
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ${USERPROFILE}/.ollama:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: always
+
+  # Não usados pelo protótipo e em conflito com os portos do Elasticsearch e do Kibana:
+  # só arrancam com docker compose --profile opensearch up
+  opensearch:
+    image: opensearchproject/opensearch:latest
+    container_name: opensearch-node
+    profiles: ["opensearch"]
+    environment:
+      - cluster.name=opensearch-cluster
+      - node.name=opensearch-node
+      - discovery.type=single-node
+      - bootstrap.memory_lock=true
+      - "OPENSEARCH_JAVA_OPTS: -Xms6g -Xmx6g"
+      # Required for versions >= 2.12. Password must be strong (upper, lower, digit, special).
+      - OPENSEARCH_INITIAL_ADMIN_PASSWORD=SecureP@ssword123!
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+    ports:
+      - "127.0.0.1:9200:9200"
+      - "127.0.0.1:9600:9600"
+    networks:
+      - opensearch-net
+
+  opensearch-dashboards:
+    image: opensearchproject/opensearch-dashboards:latest
+    container_name: opensearch-dashboards
+    profiles: ["opensearch"]
+    ports:
+      - "127.0.0.1:5601:5601"
+    environment:
+      - OPENSEARCH_HOSTS=["https://opensearch:9200"]
+    depends_on:
+      - opensearch
+    networks:
+      - opensearch-net
+
+networks:
+  opensearch-net:
+
+volumes:
+  esdata:
+  pgdata:
+  ollama_data:
+  chroma_data:
+  opensearch-data:

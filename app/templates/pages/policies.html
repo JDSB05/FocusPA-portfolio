@@ -1,0 +1,186 @@
+{% extends 'layout.html' %}
+{% block title %}Policies{% endblock %}
+
+{% block content %}
+<style>
+  .new-policy-button {
+    margin-bottom: 20px;
+  }
+
+  /* Make the generic modal wider and body scrollable */
+  #generic-modal .modal-container {
+    min-width: 800px;
+    max-width: 1000px;
+    padding: 30px;
+    border-radius: 14px;
+  }
+
+</style>
+<div class="container page-fade">
+<div class="page-header" style="margin-bottom:1rem;">
+  <h1><i class="fa-solid fa-file-contract"></i> Policies de Segurança</h1>
+  <p class="page-sub">Gestão de normas internas de segurança e extração de assinaturas.</p>
+</div>
+
+<div style="margin-bottom: 1.2rem;">
+  <button onClick="location.href='{{ url_for('policy.new') }}'" class="table-button primary">
+    <i class="fas fa-plus"></i> Nova Política
+  </button>
+</div>
+
+<div class="table-responsive">
+  <table class="table-data">
+    <thead>
+      <tr>
+        <th>Nome da Política</th>
+        <th>Data de Criação</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for policy in policies %}
+      <tr>
+        <td><strong style="color:var(--color-text);">{{ policy.name }}</strong></td>
+        <td><span class="muted">{{ policy.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</span></td>
+        <td class="acoes">
+          <a href="{{ url_for('policy.edit', policy_id=policy.id) }}" class="table-button secondary" style="text-decoration:none;">
+            <i class="fas fa-pen"></i> Editar
+          </a>
+          <button type="button" class="table-button danger" onclick="confirmDeletePolicy({{ policy.id }}, '{{ policy.name|escape }}')">
+            <i class="fas fa-trash"></i> Apagar
+          </button>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="3" class="empty-state"><i class="fa-regular fa-face-smile"></i> Nenhuma política definida.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+</div>
+
+<script>
+  const items = {{ items | tojson }};
+  const docs = {{ items['documents'] | tojson | safe }};
+  const ids = {{ items['ids'] | tojson | safe }};
+  const es_queries = {{ items['metadatas']['es_query'] | tojson | safe }};
+  const reasonings = {{ items['metadatas']['reasoning'] | tojson | safe }};
+
+  console.log("Items:", items);
+  console.log("Docs:", docs);
+  console.log("IDs:", ids);
+  console.log("ES Queries:", es_queries);
+  console.log("Reasonings:", reasonings);
+
+
+  let currentIndex = 0;
+  let accepted = [];
+
+
+  function showCurrentItem() {
+    if (currentIndex < ids.length) {
+      showModal({
+        title: `Revisão do Chunk ${ids[currentIndex]}`,
+        body: `
+          <div id="modal-body">
+            <h3>Assinatura de Política Extraída</h3>
+            <div style="margin-bottom:10px;">${es_queries[currentIndex]}</div>
+            <details>
+              <summary style="cursor:pointer;">Mostrar Raciocínio</summary>
+              <pre style="white-space:pre-wrap;">${reasonings[currentIndex]}</pre>
+            </details>
+            <details>
+              <summary style="cursor:pointer;">Mostrar Chunk</summary>
+              <pre style="white-space:pre-wrap;">${docs[currentIndex]}</pre>
+            </details>
+          </div>
+        `,
+        hideAct: false,
+        actions: [
+          { label: "Manter", onClick: () => { accepted.push(ids[currentIndex]); nextItem(); }, closeOnClick: false },
+          { label: "Rejeitar",  onClick: () => { nextItem(); }, closeOnClick: false }
+        ]
+      });
+    } else {
+      hideModal();
+      sendResults();
+    }
+  }
+
+  function nextItem() {
+    currentIndex++;
+    showCurrentItem();
+  }
+
+  function sendResults() {
+    const rejected = ids.filter(id => !accepted.includes(id));
+    fetch("/policies/save_signatures", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({accepted: accepted, rejected: rejected})
+    })
+    .then(res => res.json())
+    .then(data => {
+      alert("Results saved: " + data.accepted.join(", "));
+      window.location.href = "/policies";
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    if (ids.length > 0) {
+      startReview();
+    }
+
+    // Add sendResults to modal-close button only on this page
+    const closeBtn = document.getElementById("modal-close");
+    if (closeBtn) {
+      closeBtn.addEventListener("click", sendResults);
+
+      window.addEventListener("beforeunload", () => {
+        closeBtn.removeEventListener("click", sendResults);
+      });
+    }
+
+    // Add sendResults to outside click only on this page
+    const genericModal = document.getElementById("generic-modal");
+    function outsideClickHandler(e) {
+      if (e.target.id === "generic-modal") sendResults();
+    }
+    if (genericModal) {
+      genericModal.addEventListener("click", outsideClickHandler);
+
+      window.addEventListener("beforeunload", () => {
+        genericModal.removeEventListener("click", outsideClickHandler);
+      });
+    }
+  });
+
+  function startReview() {
+    currentIndex = 0;
+    accepted = [];
+    showCurrentItem();
+  }
+
+  function confirmDeletePolicy(policyId, policyName) {
+    showModal({
+      title: '<i class="fa-solid fa-triangle-exclamation" style="color:#ef4444;"></i> Confirmar Eliminação de Política',
+      body: `<p style="color:#e0e0e0; font-size:0.9rem;">Tem a certeza que pretende eliminar a política de segurança <strong>${policyName}</strong>?</p>`,
+      actions: [
+        {
+          label: 'Delete Política',
+          onClick: () => {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = `/policies/${policyId}/delete`;
+            document.body.appendChild(form);
+            form.submit();
+          }
+        },
+        { label: 'Cancelar', onClick: () => {} }
+      ]
+    });
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,16 @@
+# Fora da imagem do protótipo (Dockerfile.app): dados, modelos e resultados grandes.
+# Os modelos, os adaptadores e os logs são montados como volumes no docker-compose.yml.
+.git/
+.claude/
+**/__pycache__/
+LMD/
+Meta-Llama-3-8B/
+bert-base-uncased/
+app/windows_dataset/
+logs/
+metrics/
+uploads/
+analise/
+analises/
+exp_mlm/
+saida_migracao_optc_corrigido/

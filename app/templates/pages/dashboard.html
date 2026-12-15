@@ -1,0 +1,469 @@
+{% extends 'layout.html' %}
+{% block title %}Dashboard SOC — Focuspa{% endblock %}
+
+{% block styles %}
+<style>
+  .dash-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+  }
+
+  /* ---- KPI Cards Grid (4 Cartões em 1 Linha) ---- */
+  .kpi-grid {
+    display: grid !important;
+    grid-template-columns: repeat(4, 1fr) !important;
+    gap: 1rem !important;
+    width: 100% !important;
+  }
+
+  @media (max-width: 900px) {
+    .kpi-grid {
+      grid-template-columns: repeat(2, 1fr) !important;
+    }
+  }
+
+  .kpi-card {
+    background: var(--color-surface, #1e1e24);
+    border: 1px solid var(--color-border1, rgba(255,255,255,0.08));
+    border-radius: 10px;
+    padding: 0.9rem 1.1rem;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 0.9rem !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+
+  .kpi-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+
+  .kpi-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    flex-shrink: 0;
+  }
+
+  .kpi-icon.critical {
+    background: rgba(242, 38, 38, 0.15);
+    color: #ff6b6b;
+    border: 1px solid rgba(242, 38, 38, 0.3);
+  }
+
+  .kpi-icon.compliance {
+    background: rgba(0, 191, 255, 0.15);
+    color: #00bfff;
+    border: 1px solid rgba(0, 191, 255, 0.3);
+  }
+
+  .kpi-icon.fp {
+    background: rgba(120, 130, 150, 0.18);
+    color: #aeb6c6;
+    border: 1px solid rgba(120, 130, 150, 0.35);
+  }
+
+  .kpi-icon.investigations {
+    background: rgba(156, 95, 255, 0.15);
+    color: #b388ff;
+    border: 1px solid rgba(156, 95, 255, 0.3);
+  }
+
+  .kpi-info {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .kpi-value {
+    font-size: 1.45rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--color-text, #e0e0e0);
+  }
+
+  .kpi-label {
+    font-size: 0.78rem;
+    color: var(--color-groupings, #9da3ae);
+    margin-top: 0.2rem;
+    font-weight: 500;
+  }
+
+  .kpi-sub {
+    font-size: 0.7rem;
+    color: var(--color-assistant-text, #78808a);
+    margin-top: 0.1rem;
+  }
+
+  /* ---- 2x2 Grid de 4 Gráficos Pequenos ---- */
+  .charts-2x2-grid {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 1.1rem !important;
+    width: 100% !important;
+  }
+
+  @media (max-width: 900px) {
+    .charts-2x2-grid {
+      grid-template-columns: 1fr !important;
+    }
+  }
+
+  .chart-box {
+    background: var(--color-surface, #1e1e24);
+    border: 1px solid var(--color-border1, rgba(255,255,255,0.08));
+    border-radius: 10px;
+    padding: 0.9rem 1.1rem;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box !important;
+    width: 100% !important;
+  }
+
+  .chart-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-text, #e0e0e0);
+    margin-bottom: 0.6rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .chart-title i {
+    color: var(--color-gpt3, #5fc319);
+    margin-right: 0.4rem;
+  }
+
+  .chart-canvas-wrap {
+    position: relative;
+    width: 100% !important;
+    height: 210px !important;
+    max-height: 210px !important;
+  }
+
+  .chart-canvas-wrap canvas {
+    max-height: 210px !important;
+    height: 210px !important;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container page-fade dash-wrapper">
+
+  <div class="page-header" style="margin-bottom:0.2rem;">
+    <h1><i class="fa-solid fa-chart-line"></i> Security Dashboard (SOC)</h1>
+    <p class="page-sub">Overview of the two-stage pipeline, threat intelligence and compliance.</p>
+  </div>
+
+  <!-- LEVEL 1: KPI CARDS (4 Cartões Numa Linha) -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-icon critical"><i class="fa-solid fa-triangle-exclamation"></i></div>
+      <div class="kpi-info">
+        <span class="kpi-value">{{ active_critical }}</span>
+        <span class="kpi-label">Active Threats (Critical/High)</span>
+        <span class="kpi-sub">Pending action required</span>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon compliance"><i class="fa-solid fa-shield-halved"></i></div>
+      <div class="kpi-info">
+        <span class="kpi-value">{{ compliance_rate }}%</span>
+        <span class="kpi-label">Compliance Rate</span>
+        <span class="kpi-sub">Anomalies handled or cleared</span>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon fp"><i class="fa-solid fa-filter"></i></div>
+      <div class="kpi-info">
+        <span class="kpi-value">{{ fp_total }} <small style="font-size:0.85rem;">({{ fp_rate }}%)</small></span>
+        <span class="kpi-label">False Positives Filtered</span>
+        <span class="kpi-sub">RCA: {{ fp_rca }} | Analyst: {{ fp_analyst }}</span>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon investigations"><i class="fa-solid fa-magnifying-glass"></i></div>
+      <div class="kpi-info">
+        <span class="kpi-value">{{ investigations_count }}</span>
+        <span class="kpi-label">RCA Investigations</span>
+        <span class="kpi-sub">Stage 2 (gemma4:26b)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEVEL 2: 2x2 GRID DE 4 GRÁFICOS PEQUENOS -->
+  <div class="charts-2x2-grid">
+
+    <!-- Gráfico 1: Funil do Pipeline de 2 Estágios -->
+    <div class="chart-box">
+      <div class="chart-title">
+        <span><i class="fa-solid fa-filter-circle-dollar"></i> Pipeline Funnel (2 Stages)</span>
+        <small class="muted" style="font-size:0.72rem;">LogLLM &rarr; RCA</small>
+      </div>
+      <div class="chart-canvas-wrap">
+        <canvas id="funnelChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Gráfico 2: Evolução Temporal Multi-Linha -->
+    <div class="chart-box">
+      <div class="chart-title">
+        <span><i class="fa-solid fa-chart-area"></i> Timeline (14 Days)</span>
+        <small class="muted" style="font-size:0.72rem;">Total vs FPs vs Resolved</small>
+      </div>
+      <div class="chart-canvas-wrap">
+        <canvas id="timelineChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Gráfico 3: Distribuição por Severity Completa -->
+    <div class="chart-box">
+      <div class="chart-title">
+        <span><i class="fa-solid fa-layer-group"></i> Anomaly Severity</span>
+      </div>
+      <div class="chart-canvas-wrap">
+        <canvas id="severityChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Gráfico 4: Violações de Policies Internas -->
+    <div class="chart-box">
+      <div class="chart-title">
+        <span><i class="fa-solid fa-file-contract"></i> Affected Internal Policies</span>
+      </div>
+      <div class="chart-canvas-wrap">
+        <canvas id="policyChart"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- LEVEL 3: TABELA ANOMALIAS RECENTES -->
+  <div class="table-card" style="margin-top:0.3rem;">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.8rem;">
+      <h3 style="margin:0;"><i class="fa-solid fa-clock-rotate-left"></i> Latest Anomalies</h3>
+      <a href="{{ url_for('anomaly.list_anomalies') }}" class="table-button ghost"><i class="fa-solid fa-list"></i> View all</a>
+    </div>
+    <div class="table-responsive">
+      <table class="table-data">
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Source</th>
+            <th>Description</th>
+            <th>Severity</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in top_anomalies %}
+          <tr class="{{ 'row-fp' if a.false_positive else '' }}">
+            <td>{{ a.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+            <td>{{ a.source }}</td>
+            <td class="descricao">{{ a.description }}</td>
+            <td>
+              {% if a.severity == 'critical' %}<span class="badge critical">Critical</span>
+              {% elif a.severity == 'high' %}<span class="badge high">High</span>
+              {% elif a.severity == 'medium' %}<span class="badge medium">Medium</span>
+              {% else %}<span class="badge low">Low</span>{% endif %}
+            </td>
+            <td>
+              {% if a.false_positive %}
+                <span class="badge fp" title="{{ 'Filtrado pelo RCA' if a.fp_source == 'rca' else 'Marcado pelo analista' }}">
+                  <i class="fa-solid fa-filter"></i> False positive
+                </span>
+              {% elif a.resolved %}
+                <span class="badge resolved"><i class="fa-solid fa-check"></i> Resolved</span>
+              {% else %}
+                <span class="badge pending"><i class="fa-regular fa-clock"></i> Pending</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  // Configuração global do Chart.js para Tema Escuro
+  Chart.defaults.color = '#9da3ae';
+  Chart.defaults.borderColor = 'rgba(255, 255, 255, 0.07)';
+  Chart.defaults.font.family = 'Inter, system-ui, -apple-system, sans-serif';
+
+  const labelsTimeline     = {{ chart_labels|tojson }} || [];
+  const dataTotal          = {{ chart_data_total|tojson }} || [];
+  const dataFp             = {{ chart_data_fp|tojson }} || [];
+  const dataResolved       = {{ chart_data_resolved|tojson }} || [];
+  const pipelineFunnel     = {{ pipeline_funnel|tojson }};
+  const severityCounts     = {{ severity_counts|tojson }};
+  const statusCounts       = {{ status_counts|tojson }};
+  const policyCounts       = {{ policy_counts|tojson }};
+
+  // 1. Funil do Pipeline de 2 Estágios (Barras Horizontais)
+  new Chart(document.getElementById('funnelChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: pipelineFunnel.labels,
+      datasets: [{
+        label: 'Volume de Registos',
+        data: pipelineFunnel.data,
+        backgroundColor: [
+          'rgba(0, 191, 255, 0.75)',
+          'rgba(179, 136, 255, 0.75)',
+          'rgba(242, 38, 38, 0.75)',
+          'rgba(120, 130, 150, 0.75)'
+        ],
+        borderColor: [
+          '#00bfff',
+          '#b388ff',
+          '#ff6b6b',
+          '#aeb6c6'
+        ],
+        borderWidth: 1,
+        borderRadius: 5
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false }
+      },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.05)' } },
+        y: { grid: { display: false } }
+      }
+    }
+  });
+
+  // 2. Anomaly Severity (Barras de Cores Específicas)
+  new Chart(document.getElementById('severityChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: Object.keys(severityCounts),
+      datasets: [{
+        data: Object.values(severityCounts),
+        backgroundColor: [
+          'rgba(95, 195, 25, 0.75)',   // Low (Verde)
+          'rgba(240, 180, 20, 0.75)',  // Medium (Amarelo)
+          'rgba(242, 120, 26, 0.75)',  // High (Laranja)
+          'rgba(242, 38, 38, 0.85)'    // Critical (Vermelho)
+        ],
+        borderRadius: 5
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { ticks: { precision: 0 } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+
+  // 3. Evolução Temporal Multi-Linha
+  new Chart(document.getElementById('timelineChart').getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: labelsTimeline,
+      datasets: [
+        {
+          label: 'Total Detections',
+          data: dataTotal,
+          borderColor: '#00bfff',
+          backgroundColor: 'rgba(0, 191, 255, 0.1)',
+          tension: 0.35,
+          fill: true,
+          pointRadius: 2
+        },
+        {
+          label: 'False Positives',
+          data: dataFp,
+          borderColor: '#aeb6c6',
+          backgroundColor: 'transparent',
+          borderDash: [4, 4],
+          tension: 0.35,
+          pointRadius: 2
+        },
+        {
+          label: 'Resolved',
+          data: dataResolved,
+          borderColor: '#8fe04e',
+          backgroundColor: 'transparent',
+          tension: 0.35,
+          pointRadius: 2
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top', labels: { boxWidth: 12, font: { size: 10 } } }
+      },
+      scales: {
+        y: { ticks: { precision: 0 } }
+      }
+    }
+  });
+
+  // 4. Affected Internal Policies (Polar Area)
+  const policyKeys = Object.keys(policyCounts);
+  const policyVals = Object.values(policyCounts);
+  
+  if (policyKeys.length > 0) {
+    new Chart(document.getElementById('policyChart').getContext('2d'), {
+      type: 'polarArea',
+      data: {
+        labels: policyKeys,
+        datasets: [{
+          data: policyVals,
+          backgroundColor: [
+            'rgba(0, 191, 255, 0.65)',
+            'rgba(179, 136, 255, 0.65)',
+            'rgba(240, 180, 20, 0.65)',
+            'rgba(95, 195, 25, 0.65)',
+            'rgba(242, 120, 26, 0.65)'
+          ]
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } }
+        },
+        scales: {
+          r: { grid: { color: 'rgba(255,255,255,0.08)' }, ticks: { display: false } }
+        }
+      }
+    });
+  } else {
+    document.getElementById('policyChart').parentElement.innerHTML = `
+      <div style="display:flex; align-items:center; justify-content:center; height:100%; color:var(--color-groupings);">
+        <p><i class="fa-solid fa-circle-info"></i> No linked policies yet.</p>
+      </div>`;
+  }
+</script>
+{% endblock %}

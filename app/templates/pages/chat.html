@@ -1,0 +1,690 @@
+{% extends 'layout.html' %}
+{% block title %}Assistente Virtual de Segurança (RAG AI) — Focuspa{% endblock %}
+
+{% block styles %}
+<style>
+  .chat-page-wrapper {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 15px);
+    padding-top: 1.5rem;
+    padding-bottom: 1.5rem;
+    gap: 0.8rem;
+    box-sizing: border-box;
+  }
+
+  .chat-header-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--color-border1, rgba(255,255,255,0.08));
+  }
+
+  .chat-model-badge {
+    background: rgba(0, 191, 255, 0.12);
+    color: #00bfff;
+    border: 1px solid rgba(0, 191, 255, 0.3);
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .chat-card {
+    flex: 1;
+    background: var(--color-surface, #1e1e24);
+    border: 1px solid var(--color-border1, rgba(255,255,255,0.08));
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  }
+
+  .chat-messages {
+    flex: 1;
+    padding: 1.4rem;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+  }
+
+  .chat-welcome {
+    text-align: center;
+    margin: auto 0;
+    padding: 2rem 1rem;
+    max-width: 600px;
+    align-self: center;
+  }
+
+  .chat-welcome i {
+    font-size: 2.8rem;
+    color: var(--color-gpt3, #5fc319);
+    margin-bottom: 1rem;
+  }
+
+  .suggestions-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 0.8rem;
+    margin-top: 1.5rem;
+  }
+
+  .suggestion-chip {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--color-border1, rgba(255,255,255,0.1));
+    border-radius: 8px;
+    padding: 0.8rem 1rem;
+    color: var(--color-text, #e0e0e0);
+    font-size: 0.85rem;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s ease;
+  }
+
+  .suggestion-chip:hover {
+    background: rgba(95, 195, 25, 0.12);
+    border-color: #5fc319;
+    transform: translateY(-2px);
+  }
+
+  .message-row {
+    display: flex;
+    gap: 0.9rem;
+    max-width: 85%;
+  }
+
+  .message-row.user {
+    align-self: flex-end;
+    flex-direction: row-reverse;
+  }
+
+  .message-row.assistant {
+    align-self: flex-start;
+  }
+
+  .avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.9rem;
+    flex-shrink: 0;
+  }
+
+  .avatar.user {
+    background: rgba(179, 136, 255, 0.2);
+    color: #b388ff;
+    border: 1px solid rgba(179, 136, 255, 0.4);
+  }
+
+  .avatar.assistant {
+    background: rgba(95, 195, 25, 0.2);
+    color: #8fe04e;
+    border: 1px solid rgba(95, 195, 25, 0.4);
+  }
+
+  .bubble {
+    background: #111827;
+    border: 1px solid var(--color-border1, rgba(255,255,255,0.08));
+    border-radius: 12px;
+    padding: 0.8rem 1.1rem;
+    color: var(--color-text, #e0e0e0);
+    font-size: 0.92rem;
+    line-height: 1.5;
+  }
+
+  .message-row.user .bubble {
+    background: rgba(95, 195, 25, 0.12);
+    border-color: rgba(95, 195, 25, 0.3);
+    border-top-right-radius: 2px;
+  }
+
+  .message-row.assistant .bubble {
+    border-top-left-radius: 2px;
+  }
+
+  .chat-input-area {
+    padding: 1rem 1.2rem;
+    background: rgba(0, 0, 0, 0.25);
+    border-top: 1px solid var(--color-border1, rgba(255,255,255,0.08));
+    display: flex;
+    gap: 0.8rem;
+  }
+
+  .chat-input {
+    flex: 1;
+    background: #111827;
+    border: 1px solid var(--color-border1, rgba(255,255,255,0.12));
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--color-text, #e0e0e0);
+    font-size: 0.95rem;
+  }
+
+  .chat-input:focus {
+    border-color: var(--color-gpt3, #5fc319);
+    outline: none;
+  }
+
+  /* Animação dos 3 Pontos de Carregamento (Bouncing Dots) */
+  .typing-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 6px;
+  }
+
+  .message-model-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #00bfff;
+    background: rgba(0, 191, 255, 0.1);
+    border: 1px solid rgba(0, 191, 255, 0.25);
+    border-radius: 4px;
+    padding: 2px 7px;
+    margin-top: 8px;
+  }
+
+  .typing-dots span {
+    width: 7px;
+    height: 7px;
+    background: #5fc319;
+    border-radius: 50%;
+    display: inline-block;
+    animation: typingBounce 1.4s infinite ease-in-out both;
+  }
+
+  .typing-dots span:nth-child(1) {
+    animation-delay: -0.32s;
+  }
+
+  .typing-dots span:nth-child(2) {
+    animation-delay: -0.16s;
+  }
+
+  @keyframes typingBounce {
+    0%, 80%, 100% {
+      transform: scale(0);
+      opacity: 0.3;
+    }
+    40% {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+
+  /* Estilos do Pensamento do Modelo (Thinking Process) */
+  .thinking-box {
+    background: rgba(0, 0, 0, 0.35);
+    border-left: 3px solid #00bfff;
+    border-radius: 6px;
+    padding: 8px 12px;
+    margin-bottom: 10px;
+    font-size: 0.8rem;
+    color: #9da3ae;
+    line-height: 1.4;
+  }
+
+  .thinking-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    color: #00bfff;
+    font-size: 0.78rem;
+    margin-bottom: 4px;
+  }
+
+  /* Cabeçalho clicável + colapso por defeito */
+  .thinking-header {
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .thinking-header .chevron {
+    margin-left: auto;
+    font-size: 0.7rem;
+    transition: transform 0.2s ease;
+  }
+
+  .thinking-box.open .chevron {
+    transform: rotate(180deg);
+  }
+
+  .thinking-content {
+    white-space: pre-wrap;
+    font-style: italic;
+    opacity: 0.88;
+    display: none;             /* fechado por defeito */
+    margin-top: 6px;
+  }
+
+  .thinking-box.open .thinking-content {
+    display: block;            /* abre ao clicar */
+  }
+
+  /* Indicador "A pensar…" e passos do agente (acesso a ferramentas) */
+  .pensar-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #9da3ae;
+    font-size: 0.85rem;
+    font-style: italic;
+  }
+
+  .agent-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 10px;
+  }
+
+  .agent-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    color: #9da3ae;
+  }
+
+  .agent-step.active { color: #00bfff; }
+  .agent-step.done { color: #5fc319; }
+  .agent-step .fa-circle-check { color: #5fc319; }
+
+  .think-dots {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .think-dots span {
+    width: 5px;
+    height: 5px;
+    background: #00bfff;
+    border-radius: 50%;
+    display: inline-block;
+    animation: typingBounce 1.4s infinite ease-in-out both;
+  }
+
+  .think-dots span:nth-child(1) { animation-delay: -0.32s; }
+  .think-dots span:nth-child(2) { animation-delay: -0.16s; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container page-fade chat-page-wrapper">
+
+  <div class="chat-header-bar">
+    <div>
+      <h1 style="font-size:1.4rem; margin:0;"><i class="fa-solid fa-robot" style="color:var(--color-gpt3, #5fc319);"></i> Assistente Virtual SOC (RAG AI)</h1>
+      <p class="page-sub" style="margin:0.2rem 0 0 0;">Assistente conversacional alimentado pelos logs do Sysmon e políticas de segurança.</p>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <button type="button" class="table-button ghost" onclick="clearChat()" title="Limpar histórico da conversa">
+        <i class="fa-solid fa-trash-can"></i> Limpar Conversa
+      </button>
+      <div class="chat-model-badge">
+        <i class="fa-solid fa-microchip"></i> Modelo RAG: Active
+      </div>
+    </div>
+  </div>
+
+  <div class="chat-card">
+    <div id="chat-messages" class="chat-messages">
+      <div id="chat-welcome" class="chat-welcome">
+        <i class="fa-solid fa-robot" style="color:var(--color-gpt3, #5fc319);"></i>
+        <h3 style="margin:0 0 0.5rem 0; color:var(--color-text);">Como posso ajudar na investigação de segurança?</h3>
+        <p class="muted" style="font-size:0.88rem;">Faça perguntas sobre anomalias registadas, normas internas de conformidade ou padrões de telemetria Sysmon.</p>
+
+        <div class="suggestions-grid">
+          <button type="button" class="suggestion-chip" onclick="askSuggestion('Quais são as anomalias críticas mais recentes?')">
+            <i class="fa-solid fa-triangle-exclamation" style="color:#ff6b6b;"></i> Quais são as anomalias críticas mais recentes?
+          </button>
+          <button type="button" class="suggestion-chip" onclick="askSuggestion('Resume as políticas de acesso remoto e movimento lateral')">
+            <i class="fa-solid fa-file-contract" style="color:#00bfff;"></i> Resume as políticas de acesso remoto e movimento lateral
+          </button>
+          <button type="button" class="suggestion-chip" onclick="askSuggestion('Houve tentativas de injeção de código ou RemoteThread?')">
+            <i class="fa-solid fa-bug" style="color:#ffce54;"></i> Houve tentativas de injeção de código ou RemoteThread?
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <form id="form" class="chat-input-area">
+      <input id="message" type="text" class="chat-input" placeholder="Escreva a sua dúvida de segurança..." autocomplete="off" required>
+      <button class="table-button primary" type="submit" id="send-btn" style="padding:0 20px;">
+        <i class="fa fa-paper-plane"></i>
+      </button>
+    </form>
+  </div>
+
+</div>
+
+<!-- Markdown parser e sanitização -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.7/dist/purify.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/default.min.css">
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js"></script>
+
+<script>
+  const form = document.getElementById('form');
+  const input = document.getElementById('message');
+  const chatMessages = document.getElementById('chat-messages');
+  const sendBtn = document.getElementById('send-btn');
+  let isStreaming = false;
+  let controller = null;
+  const history = [];
+
+  const RAG_MODEL_NAME = "{{ rag_model|default('gemma2:9b') }}";
+  const MODEL_TAG_HTML = `<div class="message-model-tag"><i class="fa-solid fa-microchip"></i> ${RAG_MODEL_NAME}</div>`;
+
+  // Mapeia o nome da ferramenta MCP para um rótulo legível (indicador de acesso).
+  function toolLabel(name) {
+    const n = (name || '').toLowerCase();
+    if (n.includes('es_log') || n.includes('elastic')) return { icon: 'fa-database', text: 'A aceder à base do Elasticsearch' };
+    if (n.includes('chroma') || n.includes('polic')) return { icon: 'fa-file-shield', text: 'A consultar as políticas de segurança (Chroma)' };
+    if (n.includes('greet')) return { icon: 'fa-hand', text: 'A iniciar o assistente' };
+    return { icon: 'fa-gear', text: 'A executar ' + name };
+  }
+
+  // Remove os marcadores de estado e o bloco <think> — devolve só a resposta final limpa.
+  function extractAnswer(text) {
+    let t = (text || '').replace(/\[\[MCP_TOOL::.*?\]\]/g, '');
+    const ts = t.indexOf('<think>');
+    if (ts !== -1) {
+      const te = t.indexOf('</think>');
+      t = te !== -1 ? t.substring(te + 8) : t.substring(0, ts);
+    }
+    return t.trim();
+  }
+
+  // Constrói o HTML da mensagem do assistente a partir do texto acumulado do stream:
+  // passos de acesso a ferramentas + caixa de pensamento (fechada) + resposta em markdown.
+  function renderAssistantHTML(text) {
+    const steps = [];
+    const clean = (text || '').replace(/\[\[MCP_TOOL::(.*?)\]\]/g, (_, name) => { steps.push(name); return ''; });
+
+    let thinkText = '';
+    let answerText = clean;
+    let thinkingNow = false;
+    const ts = clean.indexOf('<think>');
+    const anyThink = ts !== -1;
+    if (anyThink) {
+      const te = clean.indexOf('</think>');
+      if (te !== -1) {
+        thinkText = clean.substring(ts + 7, te).trim();
+        answerText = clean.substring(te + 8).trim();
+      } else {
+        thinkText = clean.substring(ts + 7).trim();
+        answerText = '';
+        thinkingNow = true;
+      }
+    }
+    const hasAnswer = answerText.length > 0;
+
+    let html = '';
+
+    // Passos do agente (acesso ao Elasticsearch / Chroma)
+    if (steps.length) {
+      const done = anyThink || hasAnswer;
+      html += '<div class="agent-steps">';
+      steps.forEach((s, i) => {
+        const info = toolLabel(s);
+        const active = (i === steps.length - 1) && !done;
+        const ico = active ? 'fa-spinner fa-spin' : 'fa-circle-check';
+        html += `<div class="agent-step ${active ? 'active' : 'done'}"><i class="fa-solid ${ico}"></i><i class="fa-solid ${info.icon}"></i><span>${info.text}</span></div>`;
+      });
+      html += '</div>';
+    }
+
+    // Caixa de pensamento — FECHADA por defeito, abre ao clicar no cabeçalho
+    if (thinkText || thinkingNow) {
+      const label = hasAnswer ? 'Processo de Pensamento' : 'A pensar…';
+      const dots = hasAnswer ? '' : ' <span class="think-dots"><span></span><span></span><span></span></span>';
+      html += `<div class="thinking-box">
+        <div class="thinking-header" onclick="this.closest('.thinking-box').classList.toggle('open')">
+          <i class="fa-solid fa-brain"></i><span>${label}</span>${dots}
+          <i class="fa-solid fa-chevron-down chevron"></i>
+        </div>
+        <div class="thinking-content">${DOMPurify.sanitize(thinkText || '')}</div>
+      </div>`;
+    }
+
+    // Resposta final (markdown)
+    if (hasAnswer) {
+      html += `<div class="assistant-answer">${DOMPurify.sanitize(marked.parse(answerText))}</div>`;
+    } else if (!anyThink) {
+      // Ainda a preparar/pesquisar, antes de qualquer raciocínio → "A pensar…"
+      html += '<div class="pensar-inline"><span class="think-dots"><span></span><span></span><span></span></span> A pensar…</div>';
+    }
+
+    return html;
+  }
+
+  const STORAGE_KEY = 'focuspa_chat_history_v1';
+  const MAX_AGE_MS = 4 * 60 * 60 * 1000; // 4 Horas de validade (TTL)
+
+  function saveChatToStorage() {
+    try {
+      const validMessages = history.filter(m => m.content && !m.isError);
+      if (validMessages.length === 0) {
+        sessionStorage.removeItem(STORAGE_KEY);
+        return;
+      }
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+        timestamp: Date.now(),
+        messages: validMessages
+      }));
+    } catch (e) {
+      console.warn('[CHAT] Erro ao guardar em sessionStorage:', e);
+    }
+  }
+
+  function loadChatFromStorage() {
+    try {
+      const raw = sessionStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (!data || !data.messages || !Array.isArray(data.messages)) return;
+
+      // Se o histórico expirou (TTL de 4h), remove da sessão
+      if (Date.now() - (data.timestamp || 0) > MAX_AGE_MS) {
+        sessionStorage.removeItem(STORAGE_KEY);
+        return;
+      }
+
+      data.messages.forEach(m => {
+        if (!m.content) return;
+        const msgRow = addMessage(m.content, m.role === 'user' ? 'user' : 'assistant', false);
+        if (m.role === 'assistant') {
+          const bubble = msgRow.querySelector('.bubble');
+          if (bubble) {
+            // Reidrata a partir do display (thinking + passos) para ficar igual ao ao vivo;
+            // cai no content limpo se for uma mensagem antiga sem display guardado.
+            bubble.innerHTML = renderAssistantHTML(m.display || m.content) + MODEL_TAG_HTML;
+          }
+        }
+        history.push({ role: m.role, content: m.content, display: m.display });
+      });
+
+      if (window.hljs) hljs.highlightAll();
+    } catch (e) {
+      console.warn('[CHAT] Erro ao carregar de sessionStorage:', e);
+    }
+  }
+
+  function clearChat() {
+    sessionStorage.removeItem(STORAGE_KEY);
+    history.length = 0;
+    document.querySelectorAll('.message-row').forEach(el => el.remove());
+    const welcome = document.getElementById('chat-welcome');
+    if (welcome) welcome.style.display = 'block';
+  }
+
+  function askSuggestion(text) {
+    input.value = text;
+    handleSendMessage();
+  }
+
+  function addMessage(text, sender, showLoadingDots = false) {
+    const welcome = document.getElementById('chat-welcome');
+    if (welcome) welcome.style.display = 'none';
+
+    const row = document.createElement('div');
+    row.className = `message-row ${sender}`;
+
+    const avatar = document.createElement('div');
+    avatar.className = `avatar ${sender}`;
+    avatar.innerHTML = sender === 'user' ? "{% if current_user.is_authenticated and current_user.username %}{{ current_user.username[0]|upper }}{% else %}U{% endif %}" : '<i class="fa-solid fa-robot"></i>';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+
+    if (sender === 'assistant') {
+      if (showLoadingDots) {
+        bubble.innerHTML = '<div class="pensar-inline"><span class="think-dots"><span></span><span></span><span></span></span> A pensar…</div>';
+      } else {
+        const pre = document.createElement('pre');
+        pre.className = 'streaming';
+        pre.style.whiteSpace = 'pre-wrap';
+        pre.style.margin = '0';
+        pre.textContent = text || '';
+        bubble.appendChild(pre);
+      }
+    } else {
+      bubble.innerHTML = DOMPurify.sanitize(text).replace(/\n/g, '<br>');
+    }
+
+    row.appendChild(avatar);
+    row.appendChild(bubble);
+    chatMessages.appendChild(row);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+    return row;
+  }
+
+  function updateSendButton() {
+    if (isStreaming) {
+      sendBtn.innerHTML = '<i class="fa fa-stop"></i>';
+      sendBtn.className = 'table-button warn';
+      sendBtn.type = 'button';
+    } else {
+      sendBtn.innerHTML = '<i class="fa fa-paper-plane"></i>';
+      sendBtn.className = 'table-button primary';
+      sendBtn.type = 'submit';
+    }
+  }
+
+  function cancelAnswer() {
+    if (controller) {
+      controller.abort();
+      controller = null;
+    }
+    isStreaming = false;
+    updateSendButton();
+  }
+
+  async function streamAnswer(question, targetRowEl) {
+    controller = new AbortController();
+    isStreaming = true;
+    updateSendButton();
+
+    const bubble = targetRowEl.querySelector('.bubble');
+
+    try {
+      const response = await fetch('/rag', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, messages: history.map(m => ({ role: m.role, content: m.content })) }),
+        signal: controller.signal
+      });
+
+      if (!response.ok) {
+        bubble.innerHTML = '<div style="color:#ff6b6b;"><i class="fa-solid fa-circle-exclamation"></i> <strong>Erro de comunicação com o serviço RAG.</strong><br><small class="muted" style="color:#9da3ae;">Verifique se o Ollama está em execução e se o modelo configurado na página de Settings está instalado.</small></div>';
+        isStreaming = false;
+        updateSendButton();
+        return;
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let accum = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        const chunk = decoder.decode(value, { stream: true });
+        accum += chunk;
+        bubble.innerHTML = renderAssistantHTML(accum);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+
+      if (accum.trim().length > 0) {
+        bubble.innerHTML = renderAssistantHTML(accum) + MODEL_TAG_HTML;
+        if (window.hljs) hljs.highlightAll();
+        // content = resposta limpa (contexto do modelo); display = stream completo
+        // (thinking + passos) para persistir e reidratar a bolha igual ao ao vivo.
+        const finalAnswer = extractAnswer(accum);
+        history.push({ role: 'assistant', content: finalAnswer || accum, display: accum });
+        saveChatToStorage();
+      } else {
+        bubble.innerHTML = '<div style="color:#ffce54;"><i class="fa-solid fa-triangle-exclamation"></i> O serviço RAG não devolveu resposta.</div>';
+      }
+
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        bubble.innerHTML = '<div style="color:#ff6b6b;"><i class="fa-solid fa-circle-exclamation"></i> Erro de ligação com o serviço RAG.</div>';
+      }
+    }
+
+    isStreaming = false;
+    updateSendButton();
+  }
+
+  async function handleSendMessage() {
+    if (isStreaming) {
+      cancelAnswer();
+      return;
+    }
+    const question = input.value.trim();
+    if (!question) return;
+
+    addMessage(question, 'user');
+    history.push({ role: 'user', content: question });
+    saveChatToStorage();
+
+    const assistantRow = addMessage('', 'assistant', true);
+    input.value = '';
+    await streamAnswer(question, assistantRow);
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await handleSendMessage();
+  });
+
+  // Botão Parar: durante o stream o botão passa a type="button" (não dispara o
+  // submit da form), por isso o clique tem de cancelar aqui explicitamente.
+  sendBtn.addEventListener('click', (e) => {
+    if (isStreaming) {
+      e.preventDefault();
+      cancelAnswer();
+    }
+  });
+
+  // Carrega histórico persistido na sessão ao inicializar a página
+  document.addEventListener('DOMContentLoaded', loadChatFromStorage);
+</script>
+{% endblock %}

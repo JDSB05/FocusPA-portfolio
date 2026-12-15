@@ -1,0 +1,83 @@
+{% extends 'layout.html' %}
+{% block title %}Regulatory Compliance — Focuspa{% endblock %}
+
+{% block styles %}
+<style>
+  .progress-container {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    overflow: hidden;
+    height: 22px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    box-sizing: border-box;
+  }
+  .progress-bar {
+    height: 100%;
+    text-align: center;
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 20px;
+    transition: width 0.4s ease;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container page-fade">
+  <div class="page-header" style="margin-bottom:1.2rem;">
+    <h1><i class="fa-solid fa-check-circle"></i> Regulatory Compliance</h1>
+    <p class="page-sub">Compliance monitoring per policy (share of anomalies handled and resolved).</p>
+  </div>
+
+  <div class="chart-box" style="margin-bottom:1.5rem; padding:1.4rem;">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.6rem;">
+      <h3 style="margin:0; font-size:1.1rem; color:var(--color-text);"><i class="fa-solid fa-shield-halved"></i> Overall Compliance Rate</h3>
+      <strong style="font-size:1.4rem; color:#8fe04e;">{{ global_rate }}%</strong>
+    </div>
+    <div class="progress-container" style="height:26px;">
+      <div class="progress-bar" style="width: {{ global_rate }}%; background: linear-gradient(90deg, #5fc319, #8fe04e); line-height:24px;">
+        {{ global_rate }}%
+      </div>
+    </div>
+    <p class="muted" style="margin-top:0.6rem; font-size:0.82rem;">
+      Share of resolved anomalies among those linked to active policies.
+    </p>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table-data">
+      <thead>
+        <tr>
+          <th>Policy</th>
+          <th>Created on</th>
+          <th>Linked Anomalies</th>
+          <th>Resolved</th>
+          <th>Compliance Index</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in per_policy %}
+        <tr>
+          <td><strong style="color:var(--color-text);">{{ row.policy.name }}</strong></td>
+          <td><span class="muted">{{ row.policy.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</span></td>
+          <td><span class="badge pending">{{ row.total }}</span></td>
+          <td><span class="badge resolved">{{ row.resolved }}</span></td>
+          <td style="min-width:180px;">
+            <div class="progress-container">
+              <div class="progress-bar" style="width: {{ row.rate }}%; background: linear-gradient(90deg, #0099ff, #00bfff);">
+                {{ row.rate }}%
+              </div>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" class="empty-state"><i class="fa-regular fa-face-smile"></i> Sem políticas registadas.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
